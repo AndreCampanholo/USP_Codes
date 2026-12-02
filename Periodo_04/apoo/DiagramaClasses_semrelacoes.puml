@@ -1,0 +1,26 @@
+@startuml
+
+' Classes derivadas dos Atores e Hierarquia
+abstract class Usuario
+class Passageiro
+class EmpresaViacaoParceira
+class Motorista
+class AdministradorPlataforma
+
+' Classes de Domínio extraídas dos Casos de Uso e Histórias de Usuário
+class Cidade
+class Rota
+class Horario
+class Viagem
+class Onibus
+class Assento
+class Reserva
+class Passagem
+class Pagamento
+class Reembolso
+class Cancelamento
+class AlteracaoPassagem
+class Notificacao
+class Relatorio
+
+@enduml

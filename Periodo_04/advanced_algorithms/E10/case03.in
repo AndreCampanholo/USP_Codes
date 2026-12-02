@@ -1,0 +1,22 @@
+10
+tequila_prata
+jurupinga
+refrigerante_cola
+licor_de_cacau
+corote_azul
+conhaque
+corote_pessego
+vodka_flavorizada
+cerveja_ipa
+isotonico
+10
+vodka_flavorizada corote_pessego
+vodka_flavorizada tequila_prata
+licor_de_cacau corote_pessego
+refrigerante_cola tequila_prata
+conhaque vodka_flavorizada
+jurupinga corote_pessego
+corote_azul refrigerante_cola
+cerveja_ipa refrigerante_cola
+corote_azul conhaque
+cerveja_ipa corote_pessego

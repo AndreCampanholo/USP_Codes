@@ -1,0 +1,311 @@
+@startuml
+top to bottom direction
+skinparam classAttributeIconSize 0
+
+' === Hierarquia de Usuários ===
+abstract class Usuario {
+  - id: Long
+  - nome: String
+  - email: String
+  - senhaHash: String
+  - telefone: String
+  - ativo: Boolean
+  - dataCadastro: DateTime
+  + autenticar(email: String, senha: String): Boolean
+  + atualizarDadosCadastrais(): void
+  + ativarConta(): void
+  + desativarConta(): void
+}
+
+class Passageiro {
+  - cpf: String
+  - dataNascimento: Date
+  - whatsapp: String
+  - receberNotificacoesEmail: Boolean
+  - receberNotificacoesWhatsapp: Boolean
+  + pesquisarViagens(origem: Cidade, destino: Cidade, data: Date): List<Viagem>
+  + compararPrecos(viagens: List<Viagem>): List<Viagem>
+  + compararHorarios(viagens: List<Viagem>): List<Viagem>
+  + reservarAssentos(viagem: Viagem, assentos: List<Assento>): Reserva
+  + comprarPassagem(reserva: Reserva, metodoPagamento: String): Passagem
+  + configurarPreferenciasNotificacao(email: Boolean, whatsapp: Boolean): void
+}
+
+class EmpresaViacaoParceira {
+  - cnpj: String
+  - razaoSocial: String
+  - nomeFantasia: String
+  - registroANTT: String
+  - chaveRepasseFinanceiro: String
+  + cadastrarRota(origem: Cidade, destino: Cidade, distanciaKm: Double): Rota
+  + cadastrarHorario(rota: Rota, horaPartida: Time, horaChegada: Time, dias: List<String>): Horario
+  + cadastrarPrecoRota(rota: Rota, valor: BigDecimal): void
+  + cadastrarOnibus(placa: String, modelo: String, capacidade: Integer): Onibus
+  + acompanharVendas(periodoInicio: Date, periodoFim: Date): List<Passagem>
+  + gerenciarCancelamento(passagem: Passagem, motivo: String): Cancelamento
+  + gerenciarReembolso(cancelamento: Cancelamento): Reembolso
+  + gerenciarAlteracaoPassagem(passagem: Passagem, novaViagem: Viagem, novoAssento: Assento): AlteracaoPassagem
+}
+
+class Motorista {
+  - cpf: String
+  - cnh: String
+  - categoriaCnh: String
+  - validadeCnh: Date
+  - matricula: String
+  + consultarMinhasViagens(): List<Viagem>
+  + consultarDetalhesViagem(viagem: Viagem): Viagem
+  + consultarListaPassageiros(viagem: Viagem): List<Passagem>
+  + validarCNHVigente(): Boolean
+}
+
+class AdministradorPlataforma {
+  - cargo: String
+  - nivelPermissao: String
+  - ultimoAcessoAuditoria: DateTime
+  + gerenciarUsuario(usuario: Usuario, ativo: Boolean): void
+  + credenciarViacao(viacao: EmpresaViacaoParceira): void
+  + monitorarOperacoesFinanceiras(periodoInicio: Date, periodoFim: Date): List<Pagamento>
+  + sinalizarTransacaoSuspeita(pagamento: Pagamento): void
+  + gerarRelatorioFinanceiroOperacional(inicio: Date, fim: Date): Relatorio
+}
+
+Usuario <|-- Passageiro
+Usuario <|-- EmpresaViacaoParceira
+Usuario <|-- Motorista
+Usuario <|-- AdministradorPlataforma
+
+' === Classes de Domínio ===
+class Cidade {
+  - id: Long
+  - nome: String
+  - uf: String
+  - codigoIBGE: String
+  - terminalRodoviario: String
+  + obterIdentificacaoCompleta(): String
+}
+
+class Rota {
+  - id: Long
+  - codigoRota: String
+  - distanciaKm: Double
+  - duracaoEstimadaMin: Integer
+  - paradasIntermediarias: List<String>
+  - precoBase: BigDecimal
+  - ativa: Boolean
+  + adicionarHorario(horario: Horario): void
+  + atualizarPrecoBase(novoPreco: BigDecimal): void
+  + adicionarParada(parada: String): void
+  + ativar(): void
+  + desativar(): void
+}
+
+class Horario {
+  - id: Long
+  - horaPartida: Time
+  - horaChegadaPrevista: Time
+  - diasSemanaOperacao: List<String>
+  - frequencia: String
+  - ativo: Boolean
+  + validarConsistenciaHorarios(): Boolean
+  + operaNoDia(diaSemana: String): Boolean
+  + ativar(): void
+  + desativar(): void
+}
+
+class Viagem {
+  - id: Long
+  - dataViagem: Date
+  - dataHoraSaidaReal: DateTime
+  - dataHoraChegadaReal: DateTime
+  - precoPassagem: BigDecimal
+  - statusViagem: String
+  + listarAssentosDisponiveis(): List<Assento>
+  + obterListaPassageirosConfirmados(): List<Passagem>
+  + calcularTaxaOcupacao(): Double
+  + iniciarViagem(): void
+  + concluirViagem(): void
+  + cancelarViagem(): void
+}
+
+class Onibus {
+  - id: Long
+  - placa: String
+  - modelo: String
+  - fabricante: String
+  - anoFabricacao: Integer
+  - classeConforto: String
+  - capacidadeTotal: Integer
+  - disponivel: Boolean
+  + gerarMapaAssentos(): List<Assento>
+  + obterAssentosLivres(): List<Assento>
+  + marcarDisponivel(): void
+  + marcarIndisponivel(): void
+}
+
+class Assento {
+  - id: Long
+  - numero: String
+  - fileira: Integer
+  - posicao: String
+  - tipoAssento: String
+  - statusOcupacao: String
+  + estaDisponivel(): Boolean
+  + bloquearTemporariamente(): void
+  + ocuparDefinitivamente(): void
+  + liberar(): void
+}
+
+class Reserva {
+  - id: Long
+  - codigoReserva: String
+  - dataHoraCriacao: DateTime
+  - dataHoraExpiracao: DateTime
+  - statusReserva: String
+  + adicionarAssento(assento: Assento): void
+  + verificarExpiracao(): Boolean
+  + confirmarReserva(): Passagem
+  + cancelarReserva(): void
+}
+
+class Passagem {
+  - id: Long
+  - codigoBilhete: String
+  - localizador: String
+  - nomePassageiroEmbarque: String
+  - documentoPassageiro: String
+  - valorPago: BigDecimal
+  - dataEmissao: DateTime
+  - statusPassagem: String
+  + emitirBilhete(): void
+  + alterarAssentoOuViagem(novaViagem: Viagem, novoAssento: Assento): AlteracaoPassagem
+  + cancelar(motivo: String): Cancelamento
+  + validarParaEmbarque(): Boolean
+}
+
+class Pagamento {
+  - id: Long
+  - idTransacaoExterna: String
+  - gatewayUtilizado: String
+  - metodoPagamento: String
+  - valorTotal: BigDecimal
+  - statusPagamento: String
+  - dataHoraProcessamento: DateTime
+  - sinalizadoSuspeito: Boolean
+  + iniciarProcessamentoExterno(): void
+  + confirmarPagamento(idTransacao: String): void
+  + recusarPagamento(motivo: String): void
+  + marcarComoSuspeito(): void
+}
+
+class Reembolso {
+  - id: Long
+  - protocoloReembolso: String
+  - valorReembolsado: BigDecimal
+  - taxaRetencao: BigDecimal
+  - statusReembolso: String
+  - dataSolicitacao: DateTime
+  - dataConclusao: DateTime
+  + calcularValorLiquido(valorOriginal: BigDecimal, percentualRetencao: Double): BigDecimal
+  + aprovarReembolso(): void
+  + concluirEstorno(): void
+  + recusarReembolso(): void
+}
+
+class Cancelamento {
+  - id: Long
+  - protocoloCancelamento: String
+  - motivo: String
+  - dataHoraCancelamento: DateTime
+  - elegivelReembolso: Boolean
+  + verificarElegibilidadeReembolso(): Boolean
+  + solicitarReembolso(): Reembolso
+}
+
+class AlteracaoPassagem {
+  - id: Long
+  - protocoloAlteracao: String
+  - dataHoraAlteracao: DateTime
+  - motivoAlteracao: String
+  - diferencaTarifaria: BigDecimal
+  + calcularDiferencaTarifaria(valorAnterior: BigDecimal, valorNovo: BigDecimal): BigDecimal
+  + efetivarTrocaAssentos(assentoAnterior: Assento, assentoNovo: Assento): void
+}
+
+class Notificacao {
+  - id: Long
+  - canalEnvio: String
+  - destinatario: String
+  - assunto: String
+  - conteudoMensagem: String
+  - statusEnvio: String
+  - dataHoraEnvio: DateTime
+  + enviarPorEmail(): Boolean
+  + enviarPorWhatsapp(): Boolean
+  + reenviarCanalAlternativo(): Boolean
+}
+
+class Relatorio {
+  - id: Long
+  - tipoRelatorio: String
+  - periodoInicio: Date
+  - periodoFim: Date
+  - receitaBrutaTotal: BigDecimal
+  - totalReembolsos: BigDecimal
+  - saldoFluxoCaixa: BigDecimal
+  - totalViagensRealizadas: Integer
+  - dataHoraGeracao: DateTime
+  + consolidarPagamentos(pagamentos: List<Pagamento>): void
+  + consolidarViagens(viagens: List<Viagem>): void
+  + calcularFluxoCaixaLiquido(): BigDecimal
+  + exportarDocumento(formato: String): Byte[]
+}
+
+' === Relacionamentos e Multiplicidades: Oferta, Frota e Viagens ===
+EmpresaViacaoParceira "1" -- "0..*" Rota : cadastra >
+EmpresaViacaoParceira "1" -- "0..*" Onibus : possui >
+EmpresaViacaoParceira "1" -- "0..*" Motorista : emprega >
+
+Rota "0..*" --> "1" Cidade : origem >
+Rota "0..*" --> "1" Cidade : destino >
+Rota "1" *-- "1..*" Horario : define >
+
+Rota "1" -- "0..*" Viagem : origina >
+Horario "1" -- "0..*" Viagem : agenda >
+Onibus "1" -- "0..*" Viagem : alocado em >
+Motorista "1" -- "0..*" Viagem : conduz >
+
+Onibus "1" *-- "1..*" Assento : compõe >
+
+' === Relacionamentos e Multiplicidades: Reservas e Passagens ===
+Passageiro "1" -- "0..*" Reserva : realiza >
+Viagem "1" -- "0..*" Reserva : possui >
+Reserva "1" o-- "1..*" Assento : bloqueia >
+
+Passageiro "1" -- "0..*" Passagem : adquire >
+Viagem "1" -- "0..*" Passagem : emite >
+Assento "1" -- "0..*" Passagem : ocupado por >
+Reserva "1" -- "0..1" Passagem : efetiva >
+
+' === Relacionamentos e Multiplicidades: Pós-Venda (Cancelamento, Reembolso, Alteração) ===
+EmpresaViacaoParceira "1" -- "0..*" Cancelamento : gerencia >
+Passagem "1" -- "0..1" Cancelamento : sofre >
+Cancelamento "1" -- "0..1" Reembolso : gera >
+EmpresaViacaoParceira "1" -- "0..*" Reembolso : autoriza >
+
+EmpresaViacaoParceira "1" -- "0..*" AlteracaoPassagem : gerencia >
+Passagem "1" -- "0..*" AlteracaoPassagem : registra >
+
+' === Relacionamentos e Multiplicidades: Pagamentos, Notificações e Administração ===
+Passagem "1" -- "1" Pagamento : quitada por >
+Passageiro "1" -- "0..*" Notificacao : recebe >
+Passagem "1" -- "0..*" Notificacao : origina >
+
+AdministradorPlataforma "1" -- "0..*" Usuario : gerencia >
+AdministradorPlataforma "1" -- "0..*" Pagamento : monitora >
+AdministradorPlataforma "1" -- "0..*" Reembolso : monitora >
+AdministradorPlataforma "1" -- "0..*" Relatorio : gera >
+Relatorio "0..*" ..> "0..*" Pagamento : consolida >
+Relatorio "0..*" ..> "0..*" Viagem : consolida >
+
+@enduml

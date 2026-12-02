@@ -1,0 +1,146 @@
+@startuml
+title Diagrama de Sequência (Parte 2/3) — Empresa de Viação Parceira (UB05 a UB09)
+autonumber
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 170
+
+actor "Empresa de Viação\nParceira" as Viacao
+
+box "Componentes Internos" #F8FAFC
+  participant "CompOferta\n<<Component>>" as CompOferta
+  participant "CompPassagens\n<<Component>>" as CompPassagens
+  participant "CompNotificacao\n<<Component>>" as CompNotificacao
+end box
+
+box "Entidades de Domínio" #EFF6FF
+  participant ":Cidade" as Cidade
+  participant ":Rota" as Rota
+  participant ":Horario" as Horario
+  participant ":Onibus" as Onibus
+  participant ":Assento" as Assento
+  participant ":Viagem" as Viagem
+  participant ":Passagem" as Passagem
+  participant ":Cancelamento" as Cancelamento
+  participant ":Reembolso" as Reembolso
+  participant ":AlteracaoPassagem" as AlteracaoPassagem
+end box
+
+' ==============================================================================
+' UB05 & UB06 — Configuração de Oferta, Rotas, Horários, Preços e Frota
+' ==============================================================================
+group UB05 & UB06 — Cadastro de Rotas, Horários, Preços e Frota (UC07–UC10)
+  Viacao -> CompOferta : cadastrarRota(origem, destino, distanciaKm)
+  activate CompOferta
+  CompOferta -> Cidade : obterIdentificacaoCompleta()
+  activate Cidade
+  Cidade --> CompOferta : dadosCidades
+  deactivate Cidade
+  create Rota
+  CompOferta -> Rota : <<create>>
+  CompOferta -> Rota : ativar()
+  CompOferta --> Viacao : rotaCadastrada
+
+  ' UC08 ..> UC07 : <<include>>
+  Viacao -> CompOferta : cadastrarHorario(rota, horaPartida, horaChegada, dias)
+  create Horario
+  CompOferta -> Horario : <<create>>
+  CompOferta -> Horario : validarConsistenciaHorarios()
+  activate Horario
+  Horario --> CompOferta : true
+  deactivate Horario
+  CompOferta -> Horario : ativar()
+  CompOferta -> Rota : adicionarHorario(horario)
+  CompOferta --> Viacao : horarioCadastrado
+
+  ' UC09 ..> UC07 : <<include>>
+  Viacao -> CompOferta : cadastrarPrecoRota(rota, valor)
+  CompOferta -> Rota : atualizarPrecoBase(valor)
+  CompOferta --> Viacao : precoAtualizado
+
+  ' UC10
+  Viacao -> CompOferta : cadastrarOnibus(placa, modelo, capacidade)
+  create Onibus
+  CompOferta -> Onibus : <<create>>
+  CompOferta -> Onibus : gerarMapaAssentos()
+  activate Onibus
+  loop i = 1 até capacidadeTotal
+    create Assento
+    Onibus -> Assento : <<create>> (LIVRE)
+  end
+  Onibus -> Onibus : marcarDisponivel()
+  Onibus --> CompOferta : onibusDisponivel
+  deactivate Onibus
+  CompOferta --> Viacao : onibusCadastrado
+  deactivate CompOferta
+end
+
+' ==============================================================================
+' UB07, UB08 & UB09 — Acompanhamento Comercial e Pós-Venda (UC11–UC14)
+' ==============================================================================
+group UB07, UB08 & UB09 — Vendas, Cancelamento/Reembolso e Alteração (UC11–UC14)
+  ' UC11
+  Viacao -> CompPassagens : acompanharVendas(periodoInicio, periodoFim)
+  activate CompPassagens
+  CompPassagens -> CompOferta : calcularTaxaOcupacao()
+  CompOferta -> Viagem : calcularTaxaOcupacao()
+  Viagem --> CompOferta : taxaOcupacao
+  CompOferta --> CompPassagens : taxaOcupacao
+  CompPassagens --> Viacao : relatorioVendasViacao
+
+  ' UC12 estendido por UC13
+  Viacao -> CompPassagens : gerenciarCancelamento(passagem, motivo)
+  alt [Passagem.statusPassagem == "EMITIDA" && Viagem não iniciada]
+    CompPassagens -> Passagem : cancelar(motivo)
+    create Cancelamento
+    Passagem -> Cancelamento : <<create>>
+    CompPassagens -> CompOferta : liberar()
+    CompOferta -> Assento : liberar()
+    CompPassagens -> Cancelamento : verificarElegibilidadeReembolso()
+    Cancelamento --> CompPassagens : elegivel
+    CompPassagens --> Viacao : cancelamentoConfirmado
+
+    opt [elegivel == true && Viacao aciona reembolso (Extensão UC13)]
+      Viacao -> CompPassagens : gerenciarReembolso(cancelamento)
+      CompPassagens -> Cancelamento : solicitarReembolso()
+      create Reembolso
+      Cancelamento -> Reembolso : <<create>>
+      CompPassagens -> Reembolso : calcularValorLiquido(valorOriginal, percentualRetencao)
+      alt [Reembolso aprovado]
+        CompPassagens -> Reembolso : aprovarReembolso()
+        CompPassagens -> Reembolso : concluirEstorno()
+      else [Reembolso recusado]
+        CompPassagens -> Reembolso : recusarReembolso()
+      end
+      CompPassagens --> Viacao : statusReembolso
+    end
+    CompPassagens ->> CompNotificacao : notificarEventoPassagem(passagem)
+  else [Passagem já cancelada ou viagem realizada]
+    CompPassagens --> Viacao : erroCancelamentoNaoPermitido
+  end
+
+  ' UC14
+  Viacao -> CompPassagens : gerenciarAlteracaoPassagem(passagem, novaViagem, novoAssento)
+  CompPassagens -> CompOferta : estaDisponivel()
+  CompOferta -> Assento : estaDisponivel()
+  Assento --> CompOferta : disponivel
+  CompOferta --> CompPassagens : disponivel
+  alt [disponivel == true]
+    CompPassagens -> Passagem : alterarAssentoOuViagem(novaViagem, novoAssento)
+    create AlteracaoPassagem
+    Passagem -> AlteracaoPassagem : <<create>>
+    CompPassagens -> AlteracaoPassagem : calcularDiferencaTarifaria(valorAnterior, valorNovo)
+    CompPassagens -> AlteracaoPassagem : efetivarTrocaAssentos(assentoAnterior, novoAssento)
+    CompPassagens -> CompOferta : liberar() (assentoAnterior)
+    CompOferta -> Assento : liberar()
+    CompPassagens -> CompOferta : ocuparDefinitivamente() (novoAssento)
+    CompOferta -> Assento : ocuparDefinitivamente()
+    CompPassagens --> Viacao : alteracaoConcluida
+    CompPassagens ->> CompNotificacao : notificarEventoPassagem(passagem)
+  else [disponivel == false]
+    CompPassagens --> Viacao : erroNovoAssentoIndisponivel
+  end
+  deactivate CompPassagens
+end
+
+@enduml

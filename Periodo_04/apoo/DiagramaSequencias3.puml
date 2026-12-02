@@ -1,0 +1,107 @@
+@startuml
+title Diagrama de Sequência (Parte 3/3) — Motorista e Administrador da Plataforma (UB10 a UB12)
+autonumber
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 170
+
+actor "Motorista" as Motorista
+actor "Administrador\nda Plataforma" as Admin
+
+box "Componentes Internos" #F8FAFC
+  participant "CompEmbarque\n<<Component>>" as CompEmbarque
+  participant "CompAdmin\n<<Component>>" as CompAdmin
+  participant "CompOferta\n<<Component>>" as CompOferta
+  participant "CompPassagens\n<<Component>>" as CompPassagens
+  participant "CompPagamento\n<<Component>>" as CompPagamento
+end box
+
+box "Entidades de Domínio" #EFF6FF
+  participant ":Usuario" as Usuario
+  participant ":Viagem" as Viagem
+  participant ":Passagem" as Passagem
+  participant ":Pagamento" as Pagamento
+  participant ":Relatorio" as Relatorio
+end box
+
+' ==============================================================================
+' UB10 — Consulta de Viagens e Conferência de Embarque (UC15–UC16 / HU15–HU16)
+' ==============================================================================
+group UB10 — Operação de Viagens e Conferência de Embarque (UC15–UC16)
+  Motorista -> Motorista : validarCNHVigente()
+  alt [CNH vigente == true]
+    Motorista -> CompEmbarque : consultarMinhasViagens()
+    activate CompEmbarque
+    CompEmbarque -> CompOferta : buscarViagensMotorista(motorista)
+    CompOferta -> Viagem : filtrarPorMotorista()
+    Viagem --> CompOferta : listaViagensMotorista
+    CompOferta --> CompEmbarque : listaViagensMotorista
+    CompEmbarque --> Motorista : listaViagensMotorista
+
+    Motorista -> CompEmbarque : consultarDetalhesViagem(viagem)
+    CompEmbarque --> Motorista : detalhesViagem(rota, paradas, horarios, onibus)
+
+    opt [Conferência de embarque (Extensão UC16)]
+      Motorista -> CompEmbarque : consultarListaPassageiros(viagem)
+      CompEmbarque -> Viagem : obterListaPassageirosConfirmados()
+      activate Viagem
+      Viagem -> CompPassagens : buscarPassagensViagem(viagem)
+      loop Para cada Passagem
+        CompPassagens -> Passagem : validarParaEmbarque()
+      end
+      CompPassagens --> Viagem : listaPassageirosConfirmados
+      Viagem --> CompEmbarque : listaPassageirosConfirmados
+      deactivate Viagem
+      CompEmbarque --> Motorista : listaPassageirosConfirmados
+    end
+    deactivate CompEmbarque
+  else [CNH vencida]
+    Motorista --> Motorista : alertaRestricaoOperacional
+  end
+end
+
+' ==============================================================================
+' UB11 & UB12 — Gerenciamento Geral, Auditoria e Relatórios (UC17–UC19)
+' ==============================================================================
+group UB11 & UB12 — Administração, Monitoramento Financeiro e Relatórios (UC17–UC19)
+  ' UC17
+  Admin -> CompAdmin : gerenciarUsuario(usuario, ativo)
+  activate CompAdmin
+  alt [ativo == true]
+    CompAdmin -> Usuario : ativarConta()
+  else [ativo == false]
+    CompAdmin -> Usuario : desativarConta()
+  end
+  CompAdmin --> Admin : usuarioAtualizado
+
+  ' UC18
+  Admin -> CompAdmin : monitorarOperacoesFinanceiras(periodoInicio, periodoFim)
+  CompAdmin -> CompPagamento : consultarTransacoes(periodoInicio, periodoFim)
+  CompPagamento --> CompAdmin : listaPagamentos
+  CompAdmin -> CompPassagens : consultarReembolsos(periodoInicio, periodoFim)
+  CompPassagens --> CompAdmin : listaReembolsos
+  CompAdmin --> Admin : painelAuditoriaFinanceira
+
+  opt [Anomalia ou fraude detectada]
+    Admin -> CompAdmin : sinalizarTransacaoSuspeita(pagamento)
+    CompAdmin -> CompPagamento : marcarComoSuspeito()
+    CompPagamento -> Pagamento : marcarComoSuspeito()
+    CompAdmin --> Admin : transacaoSinalizada
+  end
+
+  ' UC19 ..> UC18 : <<include>>
+  Admin -> CompAdmin : gerarRelatorioFinanceiroOperacional(inicio, fim)
+  CompAdmin -> CompOferta : consultarViagensRealizadas(inicio, fim)
+  CompOferta --> CompAdmin : listaViagensRealizadas
+  create Relatorio
+  CompAdmin -> Relatorio : <<create>>
+  CompAdmin -> Relatorio : consolidarPagamentos(listaPagamentos)
+  CompAdmin -> Relatorio : consolidarViagens(listaViagensRealizadas)
+  CompAdmin -> Relatorio : calcularFluxoCaixaLiquido()
+  CompAdmin -> Relatorio : exportarDocumento(formato)
+  Relatorio --> CompAdmin : arquivoRelatorio
+  CompAdmin --> Admin : relatorioFinanceiroOperacional
+  deactivate CompAdmin
+end
+
+@enduml

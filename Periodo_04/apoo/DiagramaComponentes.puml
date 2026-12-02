@@ -1,0 +1,45 @@
+@startuml
+top to bottom direction
+
+package "Sistema de Venda de Passagens" {
+  component "Gestão de Oferta, Frota e Viagens" as CompOferta
+  component "Gestão de Reservas e Ciclo de Vida de Passagens" as CompPassagens
+  component "Operação de Embarque e Execução de Viagens" as CompEmbarque
+  component "Administração, Auditoria Financeira e Relatórios" as CompAdmin
+  component "Gateway de Pagamentos Online" as CompPagamento
+  component "Serviço de Mensageria e Notificações" as CompNotificacao
+}
+
+component "Plataforma de Pagamento Online" as ExtPagamento <<External System>>
+component "Serviço de Notificação\n(E-mail / WhatsApp)" as ExtNotificacao <<External System>>
+
+' === Relações derivadas estritamente da semântica dos Casos de Uso ===
+
+' 1. UC06 (CompPassagens) ..> UC20 (CompPagamento) : <<include>>
+' Para concluir a compra de passagens, o componente de Passagens depende obrigatoriamente do Gateway de Pagamentos.
+CompPassagens ..> CompPagamento : <<use>>\n(UC06 inclui UC20)
+
+' 2. UC20 -- PagamentoExterno
+' O Gateway de Pagamentos comunica-se diretamente com o sistema externo de pagamento.
+CompPagamento -- ExtPagamento
+
+' 3. UC21 -- NotificacaoExterna
+' O Serviço de Mensageria comunica-se diretamente com o sistema externo de notificação.
+CompNotificacao -- ExtNotificacao
+
+' 4. Relações implícitas entre domínios exigidas pelas pré-condições e fluxos das HUs/UCs:
+' - UC04/UC05/UC06 (CompPassagens) operam sobre viagens, horários, preços e ônibus cadastrados em UC01/UC07-UC10 (CompOferta).
+CompPassagens ..> CompOferta : <<use>>\n(Consulta viagens e frota)
+
+' - UC15/UC16 (CompEmbarque) consultam dados da viagem (CompOferta) e a lista de passageiros confirmados em UC06 (CompPassagens).
+CompEmbarque ..> CompOferta : <<use>>\n(Consulta rotas/horários)
+CompEmbarque ..> CompPassagens : <<use>>\n(Consulta passageiros confirmados)
+
+' - UC18/UC19 (CompAdmin) monitoram e consolidam dados financeiros e operacionais gerados por CompPassagens (vendas/reembolsos) e CompPagamento.
+CompAdmin ..> CompPassagens : <<use>>\n(Audita vendas e reembolsos)
+CompAdmin ..> CompPagamento : <<use>>\n(Monitora transações)
+
+' - UC21 (CompNotificacao) dispara atualizações sobre passagens (compra, alteração e cancelamento originados em CompPassagens).
+CompNotificacao ..> CompPassagens : <<use>>\n(Obtém status da passagem)
+
+@enduml

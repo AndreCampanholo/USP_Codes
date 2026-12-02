@@ -1,0 +1,30 @@
+10
+whisky_bourbon
+cha_gelado
+jurupinga
+gin_tropical
+agua_de_coco
+conhaque
+energetico
+vodka_flavorizada
+licor_de_cacau
+isotonico
+18
+isotonico whisky_bourbon
+energetico vodka_flavorizada
+vodka_flavorizada agua_de_coco
+gin_tropical licor_de_cacau
+conhaque energetico
+gin_tropical agua_de_coco
+conhaque agua_de_coco
+cha_gelado vodka_flavorizada
+conhaque cha_gelado
+agua_de_coco jurupinga
+vodka_flavorizada jurupinga
+isotonico agua_de_coco
+licor_de_cacau jurupinga
+gin_tropical conhaque
+isotonico energetico
+conhaque licor_de_cacau
+conhaque jurupinga
+licor_de_cacau vodka_flavorizada

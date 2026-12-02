@@ -1,0 +1,47 @@
+22
+cerveja_stout
+gin_tropical
+absinto
+corote_pessego
+tequila_prata
+vinho_tinto
+whisky_bourbon
+corote_morango
+catuaba
+refrigerante_cola
+corote_azul
+vodka_flavorizada
+vodka
+licor_de_cacau
+suco_detox
+conhaque
+vinho_branco
+ice_limao
+jurupinga
+cerveja_ipa
+rum_cubano
+cerveja_pilsen
+23
+corote_pessego cerveja_ipa
+vodka jurupinga
+gin_tropical vodka_flavorizada
+catuaba vinho_tinto
+corote_morango vodka_flavorizada
+refrigerante_cola cerveja_pilsen
+corote_morango corote_pessego
+refrigerante_cola licor_de_cacau
+vinho_tinto absinto
+gin_tropical corote_pessego
+ice_limao licor_de_cacau
+vinho_branco jurupinga
+cerveja_stout licor_de_cacau
+suco_detox corote_pessego
+cerveja_stout gin_tropical
+gin_tropical absinto
+catuaba vodka_flavorizada
+vinho_branco absinto
+ice_limao refrigerante_cola
+catuaba rum_cubano
+corote_azul vodka_flavorizada
+ice_limao jurupinga
+absinto licor_de_cacau

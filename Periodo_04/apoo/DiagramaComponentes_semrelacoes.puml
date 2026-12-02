@@ -1,0 +1,17 @@
+@startuml
+top to bottom direction
+
+package "Sistema de Venda de Passagens" {
+  component "Gestão de Oferta, Frota e Viagens" as CompOferta
+  component "Gestão de Reservas e Ciclo de Vida de Passagens" as CompPassagens
+  component "Operação de Embarque e Execução de Viagens" as CompEmbarque
+  component "Administração, Auditoria Financeira e Relatórios" as CompAdmin
+  component "Gateway de Pagamentos Online" as CompPagamento
+  component "Serviço de Mensageria e Notificações" as CompNotificacao
+}
+
+' Sistemas Externos (representados como componentes externos sem relações, conforme solicitado)
+component "Plataforma de Pagamento Online" as ExtPagamento <<External System>>
+component "Serviço de Notificação\n(E-mail / WhatsApp)" as ExtNotificacao <<External System>>
+
+@enduml

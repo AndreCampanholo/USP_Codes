@@ -1,0 +1,170 @@
+@startuml
+title Diagrama de Sequência (Parte 1/3) — Jornada do Passageiro (UB01 a UB04)
+autonumber
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 170
+
+actor "Passageiro" as Passageiro
+
+box "Componentes Internos" #F8FAFC
+  participant "CompOferta\n<<Component>>" as CompOferta
+  participant "CompPassagens\n<<Component>>" as CompPassagens
+  participant "CompPagamento\n<<Component>>" as CompPagamento
+  participant "CompNotificacao\n<<Component>>" as CompNotificacao
+end box
+
+box "Entidades de Domínio" #EFF6FF
+  participant ":Cidade" as Cidade
+  participant ":Rota" as Rota
+  participant ":Horario" as Horario
+  participant ":Onibus" as Onibus
+  participant ":Assento" as Assento
+  participant ":Viagem" as Viagem
+  participant ":Reserva" as Reserva
+  participant ":Passagem" as Passagem
+  participant ":Pagamento" as Pagamento
+  participant ":Notificacao" as Notificacao
+end box
+
+actor "Plataforma de\nPagamento Online\n<<System>>" as ExtPagamento
+actor "Serviço de Notificação\n(E-mail / WhatsApp)\n<<System>>" as ExtNotificacao
+
+' ==============================================================================
+' UB01 — Pesquisa e Comparação de Viagens (UC01–UC03 / HU01–HU03)
+' ==============================================================================
+group UB01 — Pesquisa e Comparação de Viagens (UC01–UC03)
+  Passageiro -> CompOferta : pesquisarViagens(origem, destino, data)
+  activate CompOferta
+  CompOferta -> Cidade : obterIdentificacaoCompleta()
+  CompOferta -> Rota : filtrarRotasAtivas(origem, destino)
+  loop Para cada Rota ativa
+    CompOferta -> Horario : operaNoDia(diaSemana)
+    opt [Horario.ativo == true && operaNoDia == true]
+      CompOferta -> Viagem : buscarViagensDisponiveis(data)
+    end
+  end
+  CompOferta --> Passageiro : listaViagens
+
+  opt [listaViagens.size() > 1 && comparar preços (Extensão UC02)]
+    Passageiro -> CompOferta : compararPrecos(listaViagens)
+    CompOferta --> Passageiro : listaOrdenadaPorPreco
+  end
+
+  opt [listaViagens.size() > 1 && comparar horários (Extensão UC03)]
+    Passageiro -> CompOferta : compararHorarios(listaViagens)
+    CompOferta --> Passageiro : gradeHorariosPorViacao
+  end
+  deactivate CompOferta
+end
+
+' ==============================================================================
+' UB02 — Seleção de Assentos e Reserva de Passagem (UC04–UC05 / HU04–HU05)
+' ==============================================================================
+group UB02 — Seleção de Assentos e Reserva de Passagem (UC04–UC05)
+  Passageiro -> CompPassagens : solicitarMapaAssentos(viagem)
+  activate CompPassagens
+  CompPassagens -> CompOferta : listarAssentosDisponiveis()
+  activate CompOferta
+  CompOferta -> Viagem : listarAssentosDisponiveis()
+  Viagem -> Onibus : obterAssentosLivres()
+  CompOferta --> CompPassagens : mapaAssentos
+  deactivate CompOferta
+  CompPassagens --> Passageiro : exibeMapaAssentos
+
+  Passageiro -> CompPassagens : reservarAssentos(viagem, assentosSelecionados)
+  loop Para cada Assento selecionado
+    CompPassagens -> CompOferta : estaDisponivel()
+    CompOferta -> Assento : estaDisponivel()
+    Assento --> CompOferta : status
+    CompOferta --> CompPassagens : status
+  end
+
+  alt [Todos os assentos possuem estaDisponivel() == true]
+    create Reserva
+    CompPassagens -> Reserva : <<create>> (ATIVA)
+    loop Para cada Assento selecionado
+      CompPassagens -> CompOferta : bloquearTemporariamente()
+      CompOferta -> Assento : bloquearTemporariamente()
+      CompPassagens -> Reserva : adicionarAssento(assento)
+    end
+    CompPassagens --> Passageiro : reservaConfirmada
+  else [Algum assento indisponível por concorrência]
+    CompPassagens --> Passageiro : erroAssentoIndisponivel
+  end
+  deactivate CompPassagens
+end
+
+' ==============================================================================
+' UB03 & UB04 — Pagamento Externo, Compra Online e Notificação (UC06, UC20, UC21)
+' ==============================================================================
+group UB03 & UB04 — Compra Online, Pagamento Externo e Notificação (UC06, UC20, UC21)
+  Passageiro -> CompPassagens : comprarPassagem(reserva, metodoPagamento)
+  activate CompPassagens
+  CompPassagens -> Reserva : verificarExpiracao()
+  activate Reserva
+  Reserva --> CompPassagens : expirada
+  deactivate Reserva
+
+  alt [expirada == true]
+    CompPassagens -> Reserva : cancelarReserva()
+    CompPassagens -> CompOferta : liberar()
+    CompOferta -> Assento : liberar()
+    CompPassagens --> Passageiro : erroReservaExpirada
+  else [expirada == false]
+    CompPassagens -> CompPagamento : processarPagamento(reserva, metodoPagamento)
+    activate CompPagamento
+    create Pagamento
+    CompPagamento -> Pagamento : <<create>> (PENDENTE)
+    CompPagamento -> Pagamento : iniciarProcessamentoExterno()
+    CompPagamento -> ExtPagamento : requisitarCobranca(valorTotal)
+    activate ExtPagamento
+    Passageiro <-> ExtPagamento : autorizaPagamento()
+    ExtPagamento --> CompPagamento : retornoTransacao(idTransacao, status)
+    deactivate ExtPagamento
+
+    alt [Pagamento aprovado]
+      CompPagamento -> Pagamento : confirmarPagamento(idTransacao)
+      CompPagamento --> CompPassagens : pagamentoAprovado
+      deactivate CompPagamento
+
+      CompPassagens -> Reserva : confirmarReserva()
+      create Passagem
+      CompPassagens -> Passagem : <<create>> (EMITIDA)
+      CompPassagens -> Passagem : emitirBilhete()
+      CompPassagens -> CompOferta : ocuparDefinitivamente()
+      CompOferta -> Assento : ocuparDefinitivamente()
+      CompPassagens --> Passageiro : passagemEmitida
+
+      CompPassagens ->> CompNotificacao : notificarEventoPassagem(passagem)
+      activate CompNotificacao
+      create Notificacao
+      CompNotificacao -> Notificacao : <<create>>
+      opt [Passageiro.receberNotificacoesEmail == true]
+        CompNotificacao -> Notificacao : enviarPorEmail()
+        Notificacao -> ExtNotificacao : dispararEmail(destinatario, mensagem)
+      end
+      opt [Passageiro.receberNotificacoesWhatsapp == true]
+        CompNotificacao -> Notificacao : enviarPorWhatsapp()
+        Notificacao -> ExtNotificacao : dispararWhatsapp(destinatario, mensagem)
+        opt [Falha no WhatsApp && receberNotificacoesEmail == true]
+          Notificacao -> Notificacao : reenviarCanalAlternativo()
+          Notificacao -> ExtNotificacao : dispararEmail(destinatario, mensagem)
+        end
+      end
+      ExtNotificacao -->> Passageiro : entregaNotificacaoPassagem()
+      deactivate CompNotificacao
+
+    else [Pagamento recusado ou timeout]
+      CompPagamento -> Pagamento : recusarPagamento(motivo)
+      CompPagamento --> CompPassagens : pagamentoRecusado
+      CompPassagens -> Reserva : cancelarReserva()
+      CompPassagens -> CompOferta : liberar()
+      CompOferta -> Assento : liberar()
+      CompPassagens --> Passageiro : erroPagamentoRecusado
+    end
+  end
+  deactivate CompPassagens
+end
+
+@enduml

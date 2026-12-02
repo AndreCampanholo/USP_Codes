@@ -1,0 +1,104 @@
+@startuml
+left to right direction
+
+' Atores Primários
+actor "Passageiro" as Passageiro
+actor "Empresa de Viação Parceira" as Viacao
+actor "Motorista" as Motorista
+actor "Administrador da Plataforma" as Admin
+
+' Atores Secundários / Sistemas Externos
+actor "Plataforma de Pagamento Online" as PagamentoExterno <<System>>
+actor "Serviço de Notificação\n(E-mail / WhatsApp)" as NotificacaoExterna <<System>>
+
+' Generalização entre atores
+actor "Usuário do Sistema" as Usuario <<Abstract>>
+Usuario <|-- Passageiro
+Usuario <|-- Viacao
+Usuario <|-- Motorista
+Usuario <|-- Admin
+
+rectangle "Sistema de Venda de Passagens" {
+  ' --- Casos de Uso do Passageiro (HU01 a HU06, HU20, HU21) ---
+  usecase "UC01 - Pesquisar viagens entre cidades" as UC01
+  usecase "UC02 - Comparar preços entre viagens" as UC02
+  usecase "UC03 - Comparar horários de diferentes viações" as UC03
+  usecase "UC04 - Selecionar assentos" as UC04
+  usecase "UC05 - Reservar passagens/assentos" as UC05
+  usecase "UC06 - Efetuar compra de passagens online" as UC06
+  usecase "UC20 - Realizar pagamento via plataforma online externa" as UC20
+  usecase "UC21 - Receber notificações por e-mail ou WhatsApp" as UC21
+
+  ' --- Casos de Uso da Empresa de Viação Parceira (HU07 a HU14) ---
+  usecase "UC07 - Cadastrar rotas" as UC07
+  usecase "UC08 - Cadastrar horários para rotas" as UC08
+  usecase "UC09 - Cadastrar preços das passagens" as UC09
+  usecase "UC10 - Cadastrar ônibus disponíveis" as UC10
+  usecase "UC11 - Acompanhar vendas de passagens" as UC11
+  usecase "UC12 - Gerenciar cancelamentos" as UC12
+  usecase "UC13 - Gerenciar reembolsos" as UC13
+  usecase "UC14 - Gerenciar alterações de passagens" as UC14
+
+  ' --- Casos de Uso do Motorista (HU15 e HU16) ---
+  usecase "UC15 - Consultar informações sobre viagens" as UC15
+  usecase "UC16 - Consultar lista de passageiros" as UC16
+
+  ' --- Casos de Uso do Administrador da Plataforma (HU17 a HU19) ---
+  usecase "UC17 - Realizar gerenciamento geral do sistema" as UC17
+  usecase "UC18 - Monitorar operações financeiras" as UC18
+  usecase "UC19 - Gerar relatórios financeiros e operacionais" as UC19
+
+  ' --- Relações de Dependência: Passageiro ---
+  UC02 ..> UC01 : <<extend>>
+  UC03 ..> UC01 : <<extend>>
+  UC05 ..> UC04 : <<include>>
+  UC06 ..> UC05 : <<include>>
+  UC06 ..> UC20 : <<include>>
+
+  ' --- Relações de Dependência: Empresa de Viação Parceira ---
+  UC08 ..> UC07 : <<include>>
+  UC09 ..> UC07 : <<include>>
+  UC13 ..> UC12 : <<extend>>
+
+  ' --- Relações de Dependência: Motorista ---
+  UC16 ..> UC15 : <<extend>>
+
+  ' --- Relações de Dependência: Administrador da Plataforma ---
+  ' HU19 (gerar relatórios financeiros e operacionais) depende/inclui os dados monitorados nas operações financeiras (HU18)
+  UC19 ..> UC18 : <<include>>
+}
+
+' Associações do Ator Passageiro
+Passageiro -- UC01
+Passageiro -- UC02
+Passageiro -- UC03
+Passageiro -- UC04
+Passageiro -- UC05
+Passageiro -- UC06
+Passageiro -- UC20
+Passageiro -- UC21
+
+' Associações com Atores Secundários (Sistemas Externos)
+UC20 -- PagamentoExterno
+UC21 -- NotificacaoExterna
+
+' Associações do Ator Empresa de Viação Parceira
+Viacao -- UC07
+Viacao -- UC08
+Viacao -- UC09
+Viacao -- UC10
+Viacao -- UC11
+Viacao -- UC12
+Viacao -- UC13
+Viacao -- UC14
+
+' Associações do Ator Motorista
+Motorista -- UC15
+Motorista -- UC16
+
+' Associações do Ator Administrador da Plataforma
+Admin -- UC17
+Admin -- UC18
+Admin -- UC19
+
+@endumlvpn 
